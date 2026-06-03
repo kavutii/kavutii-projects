@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mirofish — AI Agent Swarm Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #08080c;
+  --surface: #0f0f14;
+  --surface2: #16161d;
+  --border: #1e1e28;
+  --border2: #2a2a38;
+  --accent: #a78bfa;
+  --accent2: #f472b6;
+  --green: #34d399;
+  --red: #f87171;
+  --yellow: #fbbf24;
+  --blue: #60a5fa;
+  --text: #e2e2ec;
+  --text-dim: #6b6b80;
+  --text-faint: #2e2e40;
+  --mono: 'Space Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+}
+
+/* Noise texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0.4;
+}
+
+.page { max-width: 1100px; margin: 0 auto; padding: 32px 20px; }
+
+/* Header */
+header {
+  text-align: center;
+  margin-bottom: 48px;
+}
+
+.header-eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 3px;
+  margin-bottom: 16px;
+  opacity: 0.8;
+}
+
+h1 {
+  font-size: clamp(36px, 7vw, 72px);
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 16px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.header-sub {
+  font-size: 15px;
+  color: var(--text-dim);
+  max-width: 500px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+/* Input section */
+.input-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px;
+  margin-bottom: 32px;
+}
+
+.input-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  display: block;
+}
+
+.content-input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 16px;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 120px;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.2s;
+  margin-bottom: 16px;
+}
+
+.content-input:focus { border-color: var(--accent); }
+.content-input::placeholder { color: var(--text-faint); }
+
+.input-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.agent-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.agent-count select {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-family: var(--sans);
+  font-size: 13px;
+  outline: none;
+}
+
+.simulate-btn {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
+  border: none;
+  padding: 14px 32px;
+  border-radius: 10px;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.simulate-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(167,139,250,0.3); }
+.simulate-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* Progress */
+.progress-section {
+  display: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 32px;
+}
+
+.progress-section.show { display: block; }
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.progress-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.progress-pct {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--accent);
+}
+
+.progress-bar {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  transition: width 0.5s ease;
+  box-shadow: 0 0 12px rgba(167,139,250,0.5);
+}
+
+.progress-sub {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+}
+
+/* Results layout */
+.results {
+  display: none;
+  gap: 24px;
+}
+
+.results.show { display: grid; grid-template-columns: 1fr 340px; }
+
+/* Feed */
+.feed-section {}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.feed { display: flex; flex-direction: column; gap: 12px; }
+
+.reaction-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  animation: cardIn 0.4s ease;
+  transition: border-color 0.2s;
+}
+
+.reaction-card:hover { border-color: var(--border2); }
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.agent-avatar {
+  font-size: 28px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.agent-info { flex: 1; min-width: 0; }
+
+.agent-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.agent-handle {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.sentiment-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  flex-shrink: 0;
+}
+
+.sentiment-very_positive { background: rgba(52,211,153,0.15); color: var(--green); border: 1px solid rgba(52,211,153,0.3); }
+.sentiment-positive { background: rgba(52,211,153,0.08); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.2); }
+.sentiment-neutral { background: rgba(107,107,128,0.15); color: var(--text-dim); border: 1px solid var(--border2); }
+.sentiment-negative { background: rgba(248,113,113,0.08); color: #fca5a5; border: 1px solid rgba(248,113,113,0.2); }
+.sentiment-very_negative { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+
+.reaction-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.card-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.card-stats {
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.card-stat {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Analytics sidebar */
+.analytics { display: flex; flex-direction: column; gap: 16px; }
+
+.analytics-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.analytics-title {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+/* Overall verdict */
+.verdict {
+  text-align: center;
+  padding: 20px;
+}
+
+.verdict-score {
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.verdict-label {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.verdict-sub {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+}
+
+/* Sentiment bars */
+.sentiment-bars { display: flex; flex-direction: column; gap: 10px; }
+
+.s-bar-row { display: flex; flex-direction: column; gap: 4px; }
+
+.s-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.s-bar-track {
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.s-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 1s ease;
+}
+
+/* Emotions */
+.emotions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.emotion-chip {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+}
+
+.emotion-count {
+  background: var(--border2);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 10px;
+}
+
+/* Pct pills */
+.pct-row {
+  display: flex;
+  gap: 10px;
+}
+
+.pct-pill {
+  flex: 1;
+  text-align: center;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid;
+}
+
+.pct-pill.pos { background: rgba(52,211,153,0.08); border-color: rgba(52,211,153,0.2); }
+.pct-pill.neg { background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.2); }
+
+.pct-num {
+  font-size: 24px;
+  font-weight: 800;
+  font-family: var(--mono);
+  display: block;
+}
+
+.pct-pill.pos .pct-num { color: var(--green); }
+.pct-pill.neg .pct-num { color: var(--red); }
+
+.pct-label { font-size: 11px; color: var(--text-dim); }
+
+.new-sim-btn {
+  width: 100%;
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--text-dim);
+  padding: 12px;
+  border-radius: 10px;
+  font-family: var(--sans);
+  font-size: 14px;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: all 0.2s;
+}
+
+.new-sim-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+@media (max-width: 768px) {
+  .results.show { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="header-eyebrow">// AI AGENT SWARM SIMULATOR</div>
+    <h1>MIROFISH</h1>
+    <p class="header-sub">Drop any content — news, press release, policy, idea — and watch 20 AI agents with unique personalities react in real time.</p>
+  </header>
+
+  <!-- Input -->
+  <div class="input-section">
+    <label class="input-label">Content to simulate</label>
+    <textarea class="content-input" id="contentInput" placeholder="Paste a headline, article, press release, policy draft, tweet, business idea...
+
+Example: 'OpenAI announces GPT-5 with autonomous agent capabilities that can execute code, browse the web, and manage files without human oversight.'"></textarea>
+    <div class="input-footer">
+      <div class="agent-count">
+        <span>Agents:</span>
+        <select id="agentCount">
+          <option value="10">10 agents (fast)</option>
+          <option value="15">15 agents</option>
+          <option value="20" selected>20 agents (full)</option>
+        </select>
+      </div>
+      <button class="simulate-btn" id="simBtn" onclick="startSim()">
+        ⚡ Run Simulation
+      </button>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-section" id="progressSection">
+    <div class="progress-header">
+      <div class="progress-title">Agents reacting...</div>
+      <div class="progress-pct" id="progressPct">0%</div>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+    <div class="progress-sub" id="progressSub">Initializing agent swarm...</div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+
+    <!-- Feed -->
+    <div class="feed-section">
+      <div class="section-title">Agent Reactions <span id="reactionCount" style="color:var(--accent);font-family:var(--mono);font-size:12px;"></span></div>
+      <div class="feed" id="feed"></div>
+    </div>
+
+    <!-- Analytics -->
+    <div class="analytics">
+      <div class="section-title">Analytics</div>
+
+      <div class="analytics-card verdict" id="verdictCard">
+        <div class="verdict-score" id="verdictEmoji">—</div>
+        <div class="verdict-label" id="verdictLabel">—</div>
+        <div class="verdict-sub" id="verdictSub">Running...</div>
+      </div>
+
+      <div class="analytics-card">
+        <div class="analytics-title">Positive vs Negative</div>
+        <div class="pct-row">
+          <div class="pct-pill pos">
+            <span class="pct-num" id="posPct">—</span>
+            <div class="pct-label">Positive</div>
+          </div>
+          <div class="pct-pill neg">
+            <span class="pct-num" id="negPct">—</span>
+            <div class="pct-label">Negative</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-card">
+        <div class="analytics-title">Sentiment Breakdown</div>
+        <div class="sentiment-bars" id="sentimentBars"></div>
+      </div>
+
+      <div class="analytics-card">
+        <div class="analytics-title">Top Emotions</div>
+        <div class="emotions" id="emotionsCloud"></div>
+      </div>
+
+      <button class="new-sim-btn" onclick="newSim()">↩ New Simulation</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let currentSim = null;
+let pollInterval = null;
+let shownReactions = 0;
+
+const SENTIMENT_COLORS = {
+  very_positive: '#34d399',
+  positive: '#6ee7b7',
+  neutral: '#6b6b80',
+  negative: '#fca5a5',
+  very_negative: '#f87171'
+};
+
+const SENTIMENT_LABELS = {
+  very_positive: '🔥 Very Positive',
+  positive: '✅ Positive',
+  neutral: '➡️ Neutral',
+  negative: '⚠️ Negative',
+  very_negative: '❌ Very Negative'
+};
+
+async function startSim() {
+  const content = document.getElementById('contentInput').value.trim();
+  if (!content) { alert('Please enter some content to simulate'); return; }
+
+  const numAgents = document.getElementById('agentCount').value;
+
+  // Reset UI
+  shownReactions = 0;
+  document.getElementById('feed').innerHTML = '';
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('progressSection').classList.add('show');
+  document.getElementById('simBtn').disabled = true;
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('progressPct').textContent = '0%';
+
+  const resp = await fetch('/simulate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, num_agents: parseInt(numAgents) })
+  });
+  const data = await resp.json();
+  currentSim = data.sim_id;
+
+  document.getElementById('results').classList.add('show');
+  pollInterval = setInterval(poll, 1500);
+}
+
+async function poll() {
+  if (!currentSim) return;
+  const resp = await fetch(`/status/${currentSim}`);
+  const data = await resp.json();
+
+  // Update progress
+  const pct = data.progress + '%';
+  document.getElementById('progressFill').style.width = pct;
+  document.getElementById('progressPct').textContent = pct;
+  document.getElementById('progressSub').textContent =
+    `${data.reaction_count} agents reacted so far...`;
+
+  // Render new reactions
+  const feed = document.getElementById('feed');
+  for (let i = shownReactions; i < data.reactions.length; i++) {
+    const r = data.reactions[i];
+    feed.insertAdjacentHTML('afterbegin', renderCard(r));
+    shownReactions++;
+  }
+
+  document.getElementById('reactionCount').textContent = `(${data.reaction_count})`;
+
+  // Update analytics live
+  if (data.analytics && data.analytics.total_reactions > 0) {
+    updateAnalytics(data.analytics);
+  }
+
+  if (data.status === 'done') {
+    clearInterval(pollInterval);
+    document.getElementById('progressSection').classList.remove('show');
+    document.getElementById('simBtn').disabled = false;
+    updateAnalytics(data.analytics);
+  }
+}
+
+function renderCard(r) {
+  return `
+  <div class="reaction-card">
+    <div class="card-header">
+      <div class="agent-avatar">${r.agent.avatar}</div>
+      <div class="agent-info">
+        <div class="agent-name">${r.agent.name}</div>
+        <div class="agent-handle">@${r.agent.handle}</div>
+      </div>
+      <span class="sentiment-badge sentiment-${r.sentiment}">${r.sentiment.replace('_', ' ')}</span>
+    </div>
+    <div class="reaction-text">${r.reaction}</div>
+    <div class="card-footer">
+      <div class="card-meta">${r.timestamp} · ${r.emotion}</div>
+      <div class="card-stats">
+        <span class="card-stat">♥ ${r.likes}</span>
+        <span class="card-stat">↺ ${r.reposts}</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function updateAnalytics(a) {
+  // Verdict
+  const score = a.average_score;
+  let emoji = '😐', color = '#6b6b80';
+  if (score > 1) { emoji = '🚀'; color = '#34d399'; }
+  else if (score > 0.3) { emoji = '👍'; color = '#6ee7b7'; }
+  else if (score < -1) { emoji = '🔥'; color = '#f87171'; }
+  else if (score < -0.3) { emoji = '👎'; color = '#fca5a5'; }
+
+  document.getElementById('verdictEmoji').textContent = emoji;
+  document.getElementById('verdictLabel').style.color = color;
+  document.getElementById('verdictLabel').textContent = a.overall + ' Reception';
+  document.getElementById('verdictSub').textContent = `avg score: ${score > 0 ? '+' : ''}${score} · ${a.total_reactions} agents`;
+
+  document.getElementById('posPct').textContent = a.positive_pct + '%';
+  document.getElementById('negPct').textContent = a.negative_pct + '%';
+
+  // Sentiment bars
+  const total = a.total_reactions;
+  const bars = document.getElementById('sentimentBars');
+  bars.innerHTML = Object.entries(SENTIMENT_LABELS).map(([key, label]) => {
+    const count = a.sentiment_counts[key] || 0;
+    const pct = total > 0 ? Math.round(count / total * 100) : 0;
+    return `
+    <div class="s-bar-row">
+      <div class="s-bar-label"><span>${label}</span><span>${count}</span></div>
+      <div class="s-bar-track">
+        <div class="s-bar-fill" style="width:${pct}%;background:${SENTIMENT_COLORS[key]}"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Emotions
+  document.getElementById('emotionsCloud').innerHTML = a.top_emotions.map(([emotion, count]) =>
+    `<div class="emotion-chip">${emotion} <span class="emotion-count">${count}</span></div>`
+  ).join('');
+}
+
+function newSim() {
+  clearInterval(pollInterval);
+  currentSim = null;
+  shownReactions = 0;
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('progressSection').classList.remove('show');
+  document.getElementById('contentInput').value = '';
+  document.getElementById('simBtn').disabled = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>

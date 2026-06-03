@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Obsidian Brain — AI Knowledge Base</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0d0f;
+  --surface: #141416;
+  --surface2: #1a1a1e;
+  --border: #232328;
+  --border2: #2e2e35;
+  --purple: #7c6aff;
+  --purple-dim: #4a3fa0;
+  --purple-faint: #7c6aff12;
+  --text: #e8e8ec;
+  --text-dim: #6b6b7a;
+  --text-faint: #3a3a45;
+  --green: #4ade80;
+  --yellow: #fbbf24;
+  --red: #f87171;
+  --mono: 'DM Mono', monospace;
+  --serif: 'Instrument Serif', serif;
+  --sans: 'DM Sans', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+}
+
+.sidebar-logo {
+  padding: 24px 20px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo-mark {
+  font-family: var(--serif);
+  font-size: 22px;
+  color: var(--text);
+  letter-spacing: -0.5px;
+  margin-bottom: 4px;
+}
+
+.logo-mark span { color: var(--purple); font-style: italic; }
+
+.logo-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+
+.sidebar-stats {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 16px;
+}
+
+.mini-stat { text-align: center; flex: 1; }
+.mini-stat-val {
+  font-family: var(--mono);
+  font-size: 20px;
+  color: var(--purple);
+  font-weight: 500;
+}
+.mini-stat-label {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  letter-spacing: 0.5px;
+}
+
+.sidebar-cats {
+  padding: 12px 12px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.cat-label {
+  font-size: 10px;
+  color: var(--text-faint);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 0 8px;
+  margin-bottom: 8px;
+}
+
+.cat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+  margin-bottom: 2px;
+}
+
+.cat-item:hover { background: var(--surface2); }
+.cat-item.active { background: var(--purple-faint); }
+
+.cat-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.cat-item.active .cat-name { color: var(--purple); }
+.cat-icon { font-size: 14px; }
+
+.cat-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  background: var(--surface2);
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
+.cat-item.active .cat-count {
+  background: var(--purple-faint);
+  color: var(--purple);
+}
+
+/* Main */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100vh;
+}
+
+.topbar {
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.topbar-title {
+  font-family: var(--serif);
+  font-size: 20px;
+  color: var(--text);
+  font-style: italic;
+}
+
+.btn-clip {
+  background: var(--purple);
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-clip:hover { background: #6b5ce7; transform: translateY(-1px); }
+
+/* Content area */
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px;
+}
+
+/* Clip modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+
+.modal-overlay.show { display: flex; }
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  width: 90%;
+  max-width: 560px;
+  padding: 28px;
+  animation: modalIn 0.2s ease;
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-title {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-style: italic;
+  margin-bottom: 6px;
+}
+
+.modal-sub {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 24px;
+}
+
+.form-group { margin-bottom: 16px; }
+
+.form-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.form-input, .form-textarea {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+  resize: vertical;
+}
+
+.form-input:focus, .form-textarea:focus {
+  border-color: var(--purple);
+}
+
+.form-textarea { min-height: 120px; }
+
+.divider {
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 12px;
+  margin: 16px 0;
+  position: relative;
+}
+
+.divider::before, .divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 42%;
+  height: 1px;
+  background: var(--border);
+}
+.divider::before { left: 0; }
+.divider::after { right: 0; }
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.btn-primary {
+  flex: 1;
+  background: var(--purple);
+  color: #fff;
+  border: none;
+  padding: 12px;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-primary:hover { background: #6b5ce7; }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border2);
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-secondary:hover { border-color: var(--text-dim); color: var(--text); }
+
+/* Processing state */
+.processing {
+  display: none;
+  text-align: center;
+  padding: 20px 0;
+}
+
+.processing.show { display: block; }
+
+.processing-spinner {
+  width: 32px; height: 32px;
+  border: 2px solid var(--border2);
+  border-top-color: var(--purple);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 12px;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.processing-text {
+  font-size: 13px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+/* Success state */
+.success-card {
+  display: none;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 16px;
+}
+
+.success-card.show { display: block; animation: fadeIn 0.3s ease; }
+
+.success-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--green);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.success-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.8;
+}
+
+.success-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tag-pill {
+  background: var(--purple-faint);
+  color: var(--purple);
+  border: 1px solid #7c6aff33;
+  padding: 2px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-family: var(--mono);
+}
+
+/* Notes grid */
+.notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.note-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.note-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--purple);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.note-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.note-card:hover::before { opacity: 1; }
+
+.note-cat {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--purple);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.note-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+  margin-bottom: 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.note-date {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-faint);
+}
+
+/* Note viewer */
+.note-viewer {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.8);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+
+.note-viewer.show { display: flex; }
+
+.note-viewer-inner {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  width: 90%;
+  max-width: 680px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 32px;
+  animation: modalIn 0.2s ease;
+}
+
+.note-viewer-content {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+}
+
+.note-viewer-close {
+  position: sticky;
+  top: 0;
+  float: right;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text-dim);
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Empty state */
+.empty {
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--text-faint);
+}
+
+.empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.4; }
+.empty-text { font-size: 14px; font-style: italic; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+@media (max-width: 640px) {
+  .sidebar { display: none; }
+  .content { padding: 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">Obsidian <span>Brain</span></div>
+    <div class="logo-sub">// AI-POWERED KNOWLEDGE BASE</div>
+  </div>
+  <div class="sidebar-stats">
+    <div class="mini-stat">
+      <div class="mini-stat-val" id="totalNotes">0</div>
+      <div class="mini-stat-label">Notes</div>
+    </div>
+    <div class="mini-stat">
+      <div class="mini-stat-val" id="totalCats">0</div>
+      <div class="mini-stat-label">Categories</div>
+    </div>
+  </div>
+  <div class="sidebar-cats">
+    <div class="cat-label">Categories</div>
+    <div id="catList"></div>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title" id="currentCatTitle">All Notes</div>
+    <button class="btn-clip" onclick="openModal()">+ Clip Content</button>
+  </div>
+  <div class="content">
+    <div class="notes-grid" id="notesGrid"></div>
+  </div>
+</div>
+
+<!-- Clip Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-title">Clip Content</div>
+    <div class="modal-sub">Paste a URL, raw text, or both — AI will organize it.</div>
+
+    <div id="clipForm">
+      <div class="form-group">
+        <label class="form-label">URL (optional)</label>
+        <input class="form-input" id="urlInput" type="url" placeholder="https://example.com/article">
+      </div>
+      <div class="divider">or</div>
+      <div class="form-group">
+        <label class="form-label">Text / Notes (optional)</label>
+        <textarea class="form-textarea" id="textInput" placeholder="Paste article text, notes, or any content..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" id="clipBtn" onclick="clipContent()">✦ Organize with AI</button>
+      </div>
+    </div>
+
+    <div class="processing" id="processing">
+      <div class="processing-spinner"></div>
+      <div class="processing-text" id="processingText">Fetching content...</div>
+    </div>
+
+    <div class="success-card" id="successCard">
+      <div class="success-title">✓ Note saved</div>
+      <div class="success-meta" id="successMeta"></div>
+      <div class="success-tags" id="successTags"></div>
+      <div class="modal-actions" style="margin-top:16px">
+        <button class="btn-secondary" onclick="closeModal()">Close</button>
+        <button class="btn-primary" onclick="clipAnother()">Clip Another</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Note Viewer -->
+<div class="note-viewer" id="noteViewer">
+  <div class="note-viewer-inner">
+    <button class="note-viewer-close" onclick="closeViewer()">✕</button>
+    <pre class="note-viewer-content" id="noteViewerContent"></pre>
+  </div>
+</div>
+
+<script>
+const CATS = {
+  'AI': '🤖', 'Tech': '💻', 'Business': '💼', 'Security': '🔐',
+  'Productivity': '⚡', 'Finance': '💰', 'Science': '🔬', 'Health': '🌿', 'Other': '📁'
+};
+
+let allNotes = [];
+let currentCat = null;
+
+async function loadData() {
+  const [stats, notes] = await Promise.all([
+    fetch('/stats').then(r => r.json()),
+    fetch('/notes').then(r => r.json())
+  ]);
+
+  allNotes = notes;
+  document.getElementById('totalNotes').textContent = stats.total;
+
+  const activeCats = Object.entries(stats.by_category).filter(([,v]) => v > 0).length;
+  document.getElementById('totalCats').textContent = activeCats;
+
+  // Build category list
+  const catList = document.getElementById('catList');
+  catList.innerHTML = `
+    <div class="cat-item ${currentCat === null ? 'active' : ''}" onclick="filterCat(null)">
+      <span class="cat-name"><span class="cat-icon">📚</span> All Notes</span>
+      <span class="cat-count">${stats.total}</span>
+    </div>
+  ` + Object.entries(CATS).map(([cat, icon]) => `
+    <div class="cat-item ${currentCat === cat ? 'active' : ''}" onclick="filterCat('${cat}')">
+      <span class="cat-name"><span class="cat-icon">${icon}</span> ${cat}</span>
+      <span class="cat-count">${stats.by_category[cat] || 0}</span>
+    </div>
+  `).join('');
+
+  renderNotes();
+}
+
+function filterCat(cat) {
+  currentCat = cat;
+  document.getElementById('currentCatTitle').textContent = cat ? `${CATS[cat]} ${cat}` : 'All Notes';
+  loadData();
+}
+
+function renderNotes() {
+  const grid = document.getElementById('notesGrid');
+  const filtered = currentCat ? allNotes.filter(n => n.category === currentCat) : allNotes;
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+      <div class="empty-icon">🧠</div>
+      <div class="empty-text">No notes yet. Clip some content to get started.</div>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(n => `
+    <div class="note-card" onclick="viewNote('${n.category}', '${n.filename}')">
+      <div class="note-cat">${CATS[n.category] || '📁'} ${n.category}</div>
+      <div class="note-title">${n.title}</div>
+      <div class="note-date">${n.modified}</div>
+    </div>
+  `).join('');
+}
+
+async function viewNote(cat, filename) {
+  const resp = await fetch(`/note/${cat}/${filename}`);
+  const data = await resp.json();
+  document.getElementById('noteViewerContent').textContent = data.content;
+  document.getElementById('noteViewer').classList.add('show');
+}
+
+function closeViewer() {
+  document.getElementById('noteViewer').classList.remove('show');
+}
+
+function openModal() {
+  document.getElementById('modalOverlay').classList.add('show');
+  document.getElementById('clipForm').style.display = 'block';
+  document.getElementById('processing').classList.remove('show');
+  document.getElementById('successCard').classList.remove('show');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('show');
+  document.getElementById('urlInput').value = '';
+  document.getElementById('textInput').value = '';
+}
+
+function clipAnother() {
+  document.getElementById('clipForm').style.display = 'block';
+  document.getElementById('successCard').classList.remove('show');
+  document.getElementById('urlInput').value = '';
+  document.getElementById('textInput').value = '';
+}
+
+async function clipContent() {
+  const url = document.getElementById('urlInput').value.trim();
+  const text = document.getElementById('textInput').value.trim();
+
+  if (!url && !text) { alert('Please provide a URL or text'); return; }
+
+  document.getElementById('clipForm').style.display = 'none';
+  document.getElementById('processing').classList.add('show');
+  document.getElementById('processingText').textContent = url ? 'Fetching URL...' : 'Processing content...';
+
+  setTimeout(() => {
+    document.getElementById('processingText').textContent = 'AI is organizing your note...';
+  }, 1500);
+
+  try {
+    const resp = await fetch('/clip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, text })
+    });
+    const data = await resp.json();
+
+    document.getElementById('processing').classList.remove('show');
+
+    if (data.error) { alert(data.error); document.getElementById('clipForm').style.display = 'block'; return; }
+
+    document.getElementById('successMeta').innerHTML =
+      `📁 ${data.category} / ${data.filename}\n\n${data.summary}`;
+    document.getElementById('successTags').innerHTML =
+      data.tags.map(t => `<span class="tag-pill">#${t}</span>`).join('');
+    document.getElementById('successCard').classList.add('show');
+
+    loadData();
+  } catch(e) {
+    alert('Error: ' + e.message);
+    document.getElementById('clipForm').style.display = 'block';
+    document.getElementById('processing').classList.remove('show');
+  }
+}
+
+// Close on overlay click
+document.getElementById('modalOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+});
+
+loadData();
+setInterval(loadData, 30000);
+</script>
+</body>
+</html>

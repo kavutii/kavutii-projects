@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRUSH — File Compression Tool</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0a;
+  --surface: #111;
+  --surface2: #181818;
+  --border: #222;
+  --border2: #2e2e2e;
+  --orange: #ff6b2b;
+  --orange-dim: #c24e1a;
+  --orange-faint: #ff6b2b12;
+  --green: #22c55e;
+  --blue: #3b82f6;
+  --text: #f0f0f0;
+  --text-dim: #666;
+  --text-faint: #2a2a2a;
+  --mono: 'Space Mono', monospace;
+  --sans: 'Space Grotesk', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+}
+
+.page { max-width: 800px; margin: 0 auto; padding: 40px 20px 80px; }
+
+header {
+  text-align: center;
+  margin-bottom: 48px;
+}
+
+.logo {
+  font-size: clamp(48px, 10vw, 80px);
+  font-weight: 700;
+  letter-spacing: -3px;
+  color: var(--text);
+  line-height: 1;
+  margin-bottom: 12px;
+}
+
+.logo span { color: var(--orange); }
+
+.tagline {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+}
+
+/* Mode tabs */
+.mode-tabs {
+  display: flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 24px;
+  gap: 4px;
+}
+
+.mode-tab {
+  flex: 1;
+  padding: 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.mode-tab.active {
+  background: var(--orange);
+  color: #fff;
+}
+
+/* Card */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.card-body { padding: 24px; }
+
+/* Drop zone */
+.drop-zone {
+  border: 2px dashed var(--border2);
+  border-radius: 12px;
+  padding: 48px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--orange);
+  background: var(--orange-faint);
+}
+
+.drop-icon { font-size: 40px; margin-bottom: 12px; }
+
+.drop-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.drop-sub {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.drop-sub span { color: var(--orange); }
+
+input[type=file] { display: none; }
+
+/* File list */
+.file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  animation: slideIn 0.2s ease;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.file-icon { font-size: 20px; flex-shrink: 0; }
+
+.file-info { flex: 1; min-width: 0; }
+
+.file-name {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-size {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.file-remove {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px;
+  border-radius: 4px;
+  transition: color 0.2s;
+  flex-shrink: 0;
+}
+
+.file-remove:hover { color: #ff5555; }
+
+/* Options */
+.options-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.option-group { flex: 1; min-width: 140px; }
+
+.option-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: block;
+  font-family: var(--mono);
+}
+
+.option-select, .option-input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.option-select:focus, .option-input:focus { border-color: var(--orange); }
+
+/* Action button */
+.action-btn {
+  width: 100%;
+  padding: 16px;
+  background: var(--orange);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.action-btn:hover { background: var(--orange-dim); transform: translateY(-1px); }
+.action-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* Progress */
+.progress-wrap {
+  display: none;
+  margin-top: 16px;
+}
+
+.progress-wrap.show { display: block; }
+
+.progress-bar {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--orange);
+  border-radius: 2px;
+  animation: progress 1.5s ease infinite;
+}
+
+@keyframes progress {
+  0% { width: 0%; }
+  50% { width: 70%; }
+  100% { width: 90%; }
+}
+
+.progress-text {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* Result card */
+.result-card {
+  display: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.result-card.show { display: block; animation: fadeIn 0.4s ease; }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.result-header {
+  padding: 20px 24px;
+  background: rgba(34,197,94,0.08);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.result-icon { font-size: 28px; }
+
+.result-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.result-sub { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 20px 24px;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.stat { text-align: center; }
+
+.stat-val {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--orange);
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 4px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.result-actions { padding: 20px 24px; display: flex; gap: 10px; }
+
+.dl-btn {
+  flex: 1;
+  padding: 14px;
+  background: var(--orange);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.dl-btn:hover { background: var(--orange-dim); }
+
+.again-btn {
+  padding: 14px 20px;
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  font-family: var(--sans);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.again-btn:hover { border-color: var(--text-dim); color: var(--text); }
+
+/* Extracted files list */
+.extracted-list {
+  padding: 0 24px 20px;
+}
+
+.extracted-title {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-family: var(--mono);
+  margin-bottom: 10px;
+}
+
+.extracted-file {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.extracted-file:last-child { border-bottom: none; }
+.extracted-fname { color: var(--text-dim); font-family: var(--mono); }
+.extracted-fsize { color: var(--text-faint); font-family: var(--mono); }
+
+/* Error */
+.error-msg {
+  display: none;
+  background: rgba(255,85,85,0.08);
+  border: 1px solid rgba(255,85,85,0.3);
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 13px;
+  color: #ff5555;
+  margin-top: 16px;
+  font-family: var(--mono);
+}
+
+.error-msg.show { display: block; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="logo">CR<span>U</span>SH</div>
+    <div class="tagline">// FILE COMPRESSION & EXTRACTION TOOL</div>
+  </header>
+
+  <!-- Mode tabs -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tabCompress" onclick="setMode('compress')">
+      🗜️ Compress
+    </button>
+    <button class="mode-tab" id="tabExtract" onclick="setMode('extract')">
+      📂 Extract
+    </button>
+  </div>
+
+  <!-- Compress panel -->
+  <div id="compressPanel">
+    <div class="card">
+      <div class="card-body">
+        <div class="drop-zone" id="compressZone" onclick="document.getElementById('compressInput').click()">
+          <div class="drop-icon">📦</div>
+          <div class="drop-title">Drop files here</div>
+          <div class="drop-sub">or click to browse — up to <span>100MB per file</span>, <span>200MB total</span></div>
+        </div>
+        <input type="file" id="compressInput" multiple onchange="addFiles(event)">
+
+        <div class="file-list" id="fileList"></div>
+
+        <div class="options-row">
+          <div class="option-group">
+            <label class="option-label">Format</label>
+            <select class="option-select" id="formatSelect">
+              <option value="zip">ZIP — universal</option>
+              <option value="tar.gz">TAR.GZ — Linux/Mac</option>
+              <option value="7z">7Z — best ratio</option>
+            </select>
+          </div>
+          <div class="option-group">
+            <label class="option-label">Archive name</label>
+            <input class="option-input" id="archiveName" type="text" placeholder="archive" value="archive">
+          </div>
+        </div>
+
+        <button class="action-btn" id="compressBtn" onclick="compress()" disabled>
+          🗜️ Compress Files
+        </button>
+
+        <div class="progress-wrap" id="compressProgress">
+          <div class="progress-bar"><div class="progress-fill"></div></div>
+          <div class="progress-text">Compressing...</div>
+        </div>
+
+        <div class="error-msg" id="compressError"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Extract panel -->
+  <div id="extractPanel" style="display:none">
+    <div class="card">
+      <div class="card-body">
+        <div class="drop-zone" id="extractZone" onclick="document.getElementById('extractInput').click()">
+          <div class="drop-icon">📂</div>
+          <div class="drop-title">Drop archive here</div>
+          <div class="drop-sub">Supports <span>.zip</span> <span>.tar.gz</span> <span>.7z</span> — max <span>100MB</span></div>
+        </div>
+        <input type="file" id="extractInput" accept=".zip,.tar,.gz,.tgz,.7z" onchange="selectArchive(event)">
+
+        <div class="file-list" id="extractFileList"></div>
+
+        <button class="action-btn" id="extractBtn" onclick="extract()" disabled>
+          📂 Extract Archive
+        </button>
+
+        <div class="progress-wrap" id="extractProgress">
+          <div class="progress-bar"><div class="progress-fill"></div></div>
+          <div class="progress-text">Extracting...</div>
+        </div>
+
+        <div class="error-msg" id="extractError"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="result-header">
+      <div class="result-icon" id="resultIcon">✅</div>
+      <div>
+        <div class="result-title" id="resultTitle">Done!</div>
+        <div class="result-sub" id="resultSub"></div>
+      </div>
+    </div>
+    <div class="result-stats" id="resultStats"></div>
+    <div class="extracted-list" id="extractedList" style="display:none"></div>
+    <div class="result-actions">
+      <a class="dl-btn" id="downloadBtn" href="#">⬇ Download</a>
+      <button class="again-btn" onclick="reset()">↩ Again</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let mode = 'compress';
+let selectedFiles = [];
+let selectedArchive = null;
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('tabCompress').classList.toggle('active', m === 'compress');
+  document.getElementById('tabExtract').classList.toggle('active', m === 'extract');
+  document.getElementById('compressPanel').style.display = m === 'compress' ? 'block' : 'none';
+  document.getElementById('extractPanel').style.display = m === 'extract' ? 'block' : 'none';
+  document.getElementById('resultCard').classList.remove('show');
+}
+
+function getFileIcon(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  const icons = { zip:'🗜️', gz:'🗜️', tar:'🗜️', '7z':'🗜️', pdf:'📄', jpg:'🖼️', jpeg:'🖼️', png:'🖼️', gif:'🖼️', mp4:'🎬', mp3:'🎵', js:'⚡', py:'🐍', html:'🌐', css:'🎨', json:'📋', txt:'📝', doc:'📝', docx:'📝', xls:'📊', xlsx:'📊' };
+  return icons[ext] || '📁';
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1024/1024).toFixed(2) + ' MB';
+}
+
+// Compress: add files
+function addFiles(e) {
+  const files = Array.from(e.target.files);
+  files.forEach(f => {
+    if (!selectedFiles.find(sf => sf.name === f.name && sf.size === f.size)) {
+      selectedFiles.push(f);
+    }
+  });
+  renderFileList();
+  document.getElementById('compressBtn').disabled = selectedFiles.length === 0;
+}
+
+function renderFileList() {
+  const list = document.getElementById('fileList');
+  list.innerHTML = selectedFiles.map((f, i) => `
+    <div class="file-item">
+      <div class="file-icon">${getFileIcon(f.name)}</div>
+      <div class="file-info">
+        <div class="file-name">${f.name}</div>
+        <div class="file-size">${formatBytes(f.size)}</div>
+      </div>
+      <button class="file-remove" onclick="removeFile(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function removeFile(i) {
+  selectedFiles.splice(i, 1);
+  renderFileList();
+  document.getElementById('compressBtn').disabled = selectedFiles.length === 0;
+}
+
+// Extract: select archive
+function selectArchive(e) {
+  selectedArchive = e.target.files[0];
+  if (!selectedArchive) return;
+  document.getElementById('extractFileList').innerHTML = `
+    <div class="file-item">
+      <div class="file-icon">${getFileIcon(selectedArchive.name)}</div>
+      <div class="file-info">
+        <div class="file-name">${selectedArchive.name}</div>
+        <div class="file-size">${formatBytes(selectedArchive.size)}</div>
+      </div>
+    </div>
+  `;
+  document.getElementById('extractBtn').disabled = false;
+}
+
+async function compress() {
+  if (!selectedFiles.length) return;
+
+  document.getElementById('compressBtn').disabled = true;
+  document.getElementById('compressProgress').classList.add('show');
+  document.getElementById('compressError').classList.remove('show');
+  document.getElementById('resultCard').classList.remove('show');
+
+  const fd = new FormData();
+  selectedFiles.forEach(f => fd.append('files', f));
+  fd.append('format', document.getElementById('formatSelect').value);
+  fd.append('name', document.getElementById('archiveName').value || 'archive');
+
+  try {
+    const resp = await fetch('/compress', { method: 'POST', body: fd });
+    const data = await resp.json();
+
+    document.getElementById('compressProgress').classList.remove('show');
+
+    if (data.error) {
+      showError('compressError', data.error);
+      document.getElementById('compressBtn').disabled = false;
+      return;
+    }
+
+    showCompressResult(data);
+
+  } catch(e) {
+    document.getElementById('compressProgress').classList.remove('show');
+    showError('compressError', 'Network error: ' + e.message);
+    document.getElementById('compressBtn').disabled = false;
+  }
+}
+
+async function extract() {
+  if (!selectedArchive) return;
+
+  document.getElementById('extractBtn').disabled = true;
+  document.getElementById('extractProgress').classList.add('show');
+  document.getElementById('extractError').classList.remove('show');
+  document.getElementById('resultCard').classList.remove('show');
+
+  const fd = new FormData();
+  fd.append('file', selectedArchive);
+
+  try {
+    const resp = await fetch('/extract', { method: 'POST', body: fd });
+    const data = await resp.json();
+
+    document.getElementById('extractProgress').classList.remove('show');
+
+    if (data.error) {
+      showError('extractError', data.error);
+      document.getElementById('extractBtn').disabled = false;
+      return;
+    }
+
+    showExtractResult(data);
+
+  } catch(e) {
+    document.getElementById('extractProgress').classList.remove('show');
+    showError('extractError', 'Network error: ' + e.message);
+    document.getElementById('extractBtn').disabled = false;
+  }
+}
+
+function showCompressResult(data) {
+  document.getElementById('resultIcon').textContent = '✅';
+  document.getElementById('resultTitle').textContent = 'Compressed!';
+  document.getElementById('resultTitle').style.color = 'var(--green)';
+  document.getElementById('resultSub').textContent = `${data.file_count} file${data.file_count > 1 ? 's' : ''} → ${data.filename}`;
+
+  document.getElementById('resultStats').innerHTML = `
+    <div class="stat">
+      <div class="stat-val">${data.original_size}</div>
+      <div class="stat-label">Original</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">${data.compressed_size}</div>
+      <div class="stat-label">Compressed</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" style="color:var(--green)">${data.ratio}%</div>
+      <div class="stat-label">Saved</div>
+    </div>
+  `;
+
+  document.getElementById('extractedList').style.display = 'none';
+  document.getElementById('downloadBtn').href = `/download/${data.filename}`;
+  document.getElementById('downloadBtn').download = data.filename;
+  document.getElementById('resultCard').classList.add('show');
+  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
+}
+
+function showExtractResult(data) {
+  document.getElementById('resultIcon').textContent = '📂';
+  document.getElementById('resultTitle').textContent = 'Extracted!';
+  document.getElementById('resultTitle').style.color = 'var(--blue)';
+  document.getElementById('resultSub').textContent = `${data.total_files} files extracted`;
+
+  document.getElementById('resultStats').innerHTML = `
+    <div class="stat" style="grid-column:1/-1">
+      <div class="stat-val" style="color:var(--blue)">${data.total_files}</div>
+      <div class="stat-label">Files Extracted</div>
+    </div>
+  `;
+
+  // Show file list
+  const el = document.getElementById('extractedList');
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div class="extracted-title">Extracted Files</div>
+    ${data.files.map(f => `
+      <div class="extracted-file">
+        <span class="extracted-fname">${getFileIcon(f.name)} ${f.name}</span>
+        <span class="extracted-fsize">${f.size}</span>
+      </div>
+    `).join('')}
+    ${data.total_files > 50 ? `<div style="font-size:11px;color:var(--text-dim);padding:8px 0;font-family:var(--mono)">... and ${data.total_files - 50} more files</div>` : ''}
+  `;
+
+  document.getElementById('downloadBtn').href = `/download/${data.filename}`;
+  document.getElementById('downloadBtn').download = data.filename;
+  document.getElementById('downloadBtn').textContent = '⬇ Download All (ZIP)';
+  document.getElementById('resultCard').classList.add('show');
+  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = '⚠ ' + msg;
+  el.classList.add('show');
+}
+
+function reset() {
+  selectedFiles = [];
+  selectedArchive = null;
+  document.getElementById('fileList').innerHTML = '';
+  document.getElementById('extractFileList').innerHTML = '';
+  document.getElementById('compressBtn').disabled = true;
+  document.getElementById('extractBtn').disabled = true;
+  document.getElementById('resultCard').classList.remove('show');
+  document.getElementById('compressInput').value = '';
+  document.getElementById('extractInput').value = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Drag and drop — compress zone
+const cz = document.getElementById('compressZone');
+cz.addEventListener('dragover', e => { e.preventDefault(); cz.classList.add('drag-over'); });
+cz.addEventListener('dragleave', () => cz.classList.remove('drag-over'));
+cz.addEventListener('drop', e => {
+  e.preventDefault();
+  cz.classList.remove('drag-over');
+  const files = Array.from(e.dataTransfer.files);
+  files.forEach(f => { if (!selectedFiles.find(sf => sf.name === f.name)) selectedFiles.push(f); });
+  renderFileList();
+  document.getElementById('compressBtn').disabled = selectedFiles.length === 0;
+});
+
+// Drag and drop — extract zone
+const ez = document.getElementById('extractZone');
+ez.addEventListener('dragover', e => { e.preventDefault(); ez.classList.add('drag-over'); });
+ez.addEventListener('dragleave', () => ez.classList.remove('drag-over'));
+ez.addEventListener('drop', e => {
+  e.preventDefault();
+  ez.classList.remove('drag-over');
+  selectedArchive = e.dataTransfer.files[0];
+  if (selectedArchive) {
+    document.getElementById('extractFileList').innerHTML = `
+      <div class="file-item">
+        <div class="file-icon">${getFileIcon(selectedArchive.name)}</div>
+        <div class="file-info">
+          <div class="file-name">${selectedArchive.name}</div>
+          <div class="file-size">${formatBytes(selectedArchive.size)}</div>
+        </div>
+      </div>`;
+    document.getElementById('extractBtn').disabled = false;
+  }
+});
+</script>
+</body>
+</html>
